@@ -1,6 +1,7 @@
 # Handoff — Maprizon JOSM plugin
 
-State as of **2026-10-13**, written for whoever picks this repo up cold. The
+State as of **2026-12-01**, written for whoever picks this repo up cold.
+Successors: **Aaron** (`vespax`) and **Keaton** (`keatl`). The
 day-to-day developer guide (architecture, load-bearing invariants, probes) is
 [CLAUDE.md](CLAUDE.md); the user-facing guide is [README.md](README.md). This file
 covers what those two don't: where things live, how a release actually reaches
@@ -28,9 +29,9 @@ ant clean dist      # -> Maprizon.jar at the repo root (gitignored)
 ant install         # copies it into the local JOSM plugins dir
 ```
 
-Verified 2026-10-30 (JDK 21, `release="17"`, compile jar JOSM r19613 — the build
-refuses anything older than `plugin.main.version`): builds clean, manifest says
-`Plugin-Version: 1.0.31` (re-verified 2026-11-24), `Plugin-Mainversion: 19481`, classes are Java 17 bytecode.
+Verified 2026-12-01 (`main` at `f6266dd`, JDK 21, `release="17"`, compile jar JOSM
+r19700 — the build refuses anything older than `plugin.main.version`): builds clean,
+manifest says `Plugin-Version: 1.0.31`, `Plugin-Mainversion: 19481`, minimum Java 17.
 
 Restart JOSM after every install (it reads plugin jars only at startup). There
 are **no unit tests and no CI** — verification is throwaway probes in `testbed/`
@@ -43,9 +44,9 @@ There are three distribution channels, and **each is updated separately** on eve
 
 | Channel | What it serves now | How it is updated |
 |---|---|---|
-| Maprizon web app download link (`GET /backend/api/upload/uploader_downloads`, env var `MAPRIZON_JOSM_PLUGIN_URL` on the api; client fallback in viewer `client/src/config.js`) | `Maprizon.jar.zip` on the Kaart DigitalOcean Spaces CDN (`kaart.sfo3.cdn.digitaloceanspaces.com/Uploader/`) | Zip the jar, upload to Spaces, update the env var if the path changes. **DO Spaces access needed.** |
-| GitHub Releases (`releases/latest/download/Maprizon.jar`) | v1.0.31 (2026-11-24, `latest`, asset `Maprizon.jar`, 2,580,104 bytes); the plugin-list check below was last verified 2026-10-30 against 1.0.29 | `gh release create vX.Y.Z Maprizon.jar` |
-| Official JOSM plugin list (Preferences → Plugins) | **Listed** — the GitHub `latest` jar. Verified 2026-10-30: `PluginsSource` has a "by Kaart" entry and `josm.openstreetmap.de/plugin` serves the 1.0.29 manifest. | Automatic: JOSM re-reads the wiki page and follows GitHub `latest`. |
+| Maprizon web app download link (`GET /backend/api/upload/uploader_downloads`, env var `MAPRIZON_JOSM_PLUGIN_URL` on the api; client fallback in viewer `client/src/config.js`) | `Maprizon.jar.zip` on the Kaart DigitalOcean Spaces CDN (`kaart.sfo3.cdn.digitaloceanspaces.com/Uploader/`). **Which version that zip holds has not been checked**, nor has the env var's current value | Zip the jar, upload to Spaces, update the env var if the path changes. **DO Spaces access needed.** |
+| GitHub Releases (`releases/latest/download/Maprizon.jar`) | v1.0.31 (published 2026-11-24, `latest`, asset `Maprizon.jar`, 2,580,104 bytes) | `gh release create vX.Y.Z Maprizon.jar` |
+| Official JOSM plugin list (Preferences → Plugins) | **Listed** — the GitHub `latest` jar. Verified 2026-12-01: `PluginsSource` has a "by Kaart" entry and `josm.openstreetmap.de/plugin` serves the 1.0.31 manifest. | Automatic: JOSM re-reads the wiki page and follows GitHub `latest`. |
 
 Release steps:
 
@@ -62,8 +63,8 @@ Release steps:
    The in-plugin update check (`io/PluginUpdateCheck`) calls
    `POST /backend/api/upload/check_uploader_version` with
    `product: "josm-maprizon"` and only nags when the server's number is newer.
-   Measured 2026-10-30: the server still held **1.0.26**, so no JOSM user had been
-   told about 1.0.27–1.0.29. The server's check is an exact match
+   **Owed:** measured 2026-12-01, the server answers **1.0.30**, so the plugin's own
+   check does not tell anyone on 1.0.30 about 1.0.31. The server's check is an exact match
    (`server/flaskr/views/Upload.py`: `user_version != uploader_version`), so it
    also tells any NEWER build it is "out of date"; the plugin ignores that
    (`compare(running, latest) >= 0`), the desktop uploader does not.
@@ -87,7 +88,7 @@ Base URL is hardcoded: `https://app.maprizon.com/backend/api/` (`io/ViewerApiCli
 | `POST sequence/public/by-feature`, `POST sequence/by-feature` | none / Bearer | frames of a clicked track |
 | `GET sequence/public/adjacent/{id}/{dir}`, `GET sequence/adjacent/...` | none / Bearer | walking across sequence boundaries |
 | `POST sequence/public/nearest`, `POST sequence/nearest` | none / Bearer | camera switching |
-| `POST images/public/sign`, `POST images/sign` | none / Bearer | signed photo URLs (image bucket is private) |
+| `POST images/public/sign`, `POST images/sign` | none / Bearer | resolving photo URLs: private imagery comes back signed, published imagery as an unsigned CDN URL (`expires_at: null`) |
 | `GET tiles/sign` | Bearer | presigned URLs for the org's private PMTiles |
 | `GET tiles/inspect` | Bearer | Login Diagnostics |
 | `POST upload/check_uploader_version` | none | update check |
@@ -102,16 +103,25 @@ registered on that Auth0 application. Changing any of those endpoints, the tile
 naming, or the Auth0 app breaks the plugin for every installed copy — there is no
 server-side switch.
 
+The coupling also runs the other way: the web app's "Edit here in JOSM" (viewer
+`client/src/utils/josmLink.js`) calls the plugin's `/maprizon` remote-control command
+(`remotecontrol/OpenMaprizonImageHandler`). Its parameter names and the facings it
+accepts (`FacingStyle.DEEP_LINK_FACINGS`) must stay compatible.
+
 ## In flight / known gaps
 
-- Open PRs: see `gh pr list` (a snapshot here goes stale). Old pushed branches
-  (`feat/direction-of-travel-arrows`, `feat/obj-info-link-and-update-check`,
-  `feature/shareable-image-links`, `fix/download-scope-overfetch`) are fully
-  merged into `main` and can be ignored.
-- `docs/COVERAGE_AVAILABILITY_PLAN.md` — "where is there imagery?" overview;
-  plan only, not approved.
+- Open PRs: see `gh pr list` (none on 2026-12-01).
+- **1.0.31's two fixes have not been exercised in a running JOSM** (PR #24): holding an
+  arrow key in the image panel should download only the frame you stop on, and an image
+  still downloading across a login or logout should be neither cached nor shown.
+- **No drone facing:** the plugin asks only for front, left, right, 360 and still.
+- `docs/COVERAGE_AVAILABILITY_PLAN.md` — Track A (plugin-only availability cells) shipped
+  in PR #16; the tracks needing tile-baker and server work are not started.
 - `docs/VIEWER_OSM_PLUGIN_PLAN.md` — longer-term two-way JOSM↔Maprizon bridge;
-  planning only.
+  a planning document.
+- Pushed branches: on 2026-12-01 all were fully merged into `main` except
+  `docs/audit-2026-10-27` (PR #11, closed unmerged; superseded by this file and the
+  current README).
 
 ## Access a successor needs (ACCESS TRANSFER NEEDED)
 
