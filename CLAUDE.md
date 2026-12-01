@@ -85,8 +85,10 @@ Two skills drive it, following the same pattern as the other Kaart projects:
 - `/josm-trello-monitor` — scan intake, analyze cards, build the work queue
 - `/josm-daily-briefing` — board status, aging, release state
 
-All IDs live in the SSOT at `~/.claude/notification-config.json` under the
-`josm-maprizon` key — read them from there rather than hardcoding.
+All IDs live in `~/.claude/notification-config.json` under `projects` →
+`josm-maprizon` — read them from there rather than hardcoding. That file and the two
+skills are per-machine setup and are not in this repository; without them, work from the
+board directly.
 
 This board is deliberately shorter than the other five, which changes three
 things a standard read of it would get wrong:
@@ -99,7 +101,7 @@ things a standard read of it would get wrong:
   blocked work for a week.
 - There is **no Ready to Deploy**, because shipping here is a release, not a
   deploy: bump the two hand-synced versions, build, publish the jar (see
-  `HANDOFF.md`) — the JOSM plugin-directory listing is still an open card.
+  `HANDOFF.md`).
 
 Never auto-post to a card. Draft questions and summaries in chat first; post only
 what you're told to post. Before scoping any card, read the "Load-bearing
@@ -114,10 +116,12 @@ Package root: `org.openstreetmap.josm.plugins.maprizon`.
 
 ```
 MaprizonPlugin      entry point; builds a top-level "Maprizon" menu, registers MaprizonImageDialog per map frame
+ remotecontrol/     OpenMaprizonImageHandler: the /maprizon command (the web app's "Edit here in JOSM")
  MaprizonVersion    running version, read from the jar manifest
  MaprizonLog        writes <JOSM user data dir>/maprizon.log
  actions/           JosmActions: toggle layer, download current view, open selected object in Maprizon, diagnostics, help
- layer/MaprizonLayer   the JOSM Layer: download planning, paint, click->select, right-click menu (2.1k lines, the core)
+ layer/MaprizonLayer   the JOSM Layer: download planning, paint, click->select, right-click menu (the core)
+ layer/CoverageIndex   the "imagery available here" overview cells
  pmtiles/           PmtilesArchive + PmtilesDirectory + TileId + TileMath + PmtilesTileLoader (fetch & decode)
  io/ViewerApiClient    backend calls: sequences, image signing, tile presigning, diagnostics probes
  io/PluginUpdateCheck  startup "newer version available" check against the api's version gate
